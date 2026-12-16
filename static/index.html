@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SprintBoard</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--ink:#172033;--mute:#667089;--bg:#f3f5fa;--card:#fff;--line:#e2e6ef;--nav:#1d2350;--blue:#4457e0;--amber:#e99a17;--green:#14936b;--red:#cf3f55}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 Manrope,system-ui,sans-serif;color:var(--ink);background:var(--bg);display:flex;min-height:100vh}
+aside{width:230px;background:var(--nav);color:#fff;padding:24px 16px;display:flex;flex-direction:column;gap:6px}
+aside h1{font-size:22px;margin:0 0 18px}aside button{background:none;border:0;color:#c7ccf0;text-align:left;padding:10px 12px;border-radius:8px}
+aside button.on,aside button:hover{background:#333b7a;color:#fff}aside select{margin-bottom:12px}
+main{flex:1;padding:28px;min-width:0}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}h2{margin:0;font-size:26px}h3{margin:0 0 10px;font-size:15px}
+button,select,input,textarea{font:inherit;cursor:pointer}select,input,textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-weight:600}.link{background:none;border:0;color:var(--blue);padding:2px 6px}.link.del{color:var(--red)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px}.grid .card{margin:0}
+.num{font-size:34px;font-weight:800}.mute{color:var(--mute)}
+.chart{position:relative;height:250px}
+.col{background:#e9ecf5;border-radius:14px;padding:12px;min-height:220px}.col .card{cursor:grab}
+.tag{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;background:#eef0f7;margin-right:4px}.high,.failed{color:var(--red)}.medium,.in_progress,.queued,.running{color:var(--amber)}.done,.succeeded{color:var(--green)}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+progress{width:100%;accent-color:var(--green)}
+dialog{border:0;border-radius:14px;width:min(440px,92vw);padding:22px}dialog::backdrop{background:#172033aa}label{display:block;margin-bottom:10px;font-weight:600}
+@media(max-width:700px){body{flex-direction:column}aside{width:100%;flex-direction:row;flex-wrap:wrap}main{padding:16px}}
+</style></head><body>
+<aside><h1>SprintBoard</h1><select id="project" aria-label="Project"></select><nav id="nav" style="display:contents"></nav></aside>
+<main><header><h2 id="title"></h2><div id="actions"></div></header><div id="view"></div></main>
+<dialog id="dlg"><form id="form"></form></dialog>
+<script>
+const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const ST=['todo','in_progress','done'], PR=['low','medium','high'], LABEL={todo:'To do',in_progress:'In progress',done:'Done'};
+let view='Dashboard', pid=0, projects=[], users=[], tree=null, charts=[], timer;
+async function api(path,method='GET',body){
+  const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json','X-API-Key':sessionStorage.key_||''},body:body&&JSON.stringify(body)});
+  if(r.status===401){const k=prompt('Enter API key');if(k){sessionStorage.key_=k;return api(path,method,body)}}
+  if(!r.ok){const e=await r.json().catch(()=>({}));alert(typeof e.detail==='string'?e.detail:'Please check the values you entered.');throw e}
+  return r.status===204?null:r.json();
+}
+const tasks=()=>tree?tree.stories.flatMap(s=>s.tasks):[];
+const who=id=>users.find(u=>u.id===id)?.name||'Unassigned';
+const opt=(list,sel)=>list.map(([v,t])=>`<option value="${v}" ${v==sel?'selected':''}>${esc(t)}</option>`).join('');
+const btn=(label,call,cls='btn')=>`<button class="${cls}" onclick="${call}">${label}</button>`;
+const tools=(kind,id)=>btn('Edit',`edit('${kind}',${id})`,'link')+btn('Delete',`removeItem('${kind}',${id})`,'link del');
+const find=(kind,id)=>({projects,users,stories:tree?.stories,tasks:tasks()})[kind].find(x=>x.id===id);
+async function load(){
+  [projects,users]=await Promise.all([api('projects'),api('users')]);
+  if(!projects.some(p=>p.id===pid))pid=projects[0]?.id||0;
+  $('#project').innerHTML=opt(projects.map(p=>[p.id,p.name]),pid);
+  tree=pid?await api(`projects/${pid}/tree`):null; render();
+}
+const FIELDS={
+  projects:()=>[['name','Name'],['description','Description','area']],
+  users:()=>[['name','Name'],['role','Role']],
+  stories:()=>[['title','Title'],['description','Description','area'],['status','Status',ST.map(s=>[s,LABEL[s]])],['priority','Priority',PR.map(p=>[p,p])],['points','Story points','number']],
+  tasks:()=>[['title','Title'],['story_id','User story',tree.stories.map(s=>[s.id,s.title])],['status','Status',ST.map(s=>[s,LABEL[s]])],['priority','Priority',PR.map(p=>[p,p])],['assignee_id','Assignee',[['','Unassigned'],...users.map(u=>[u.id,u.name])]],['due_date','Due date','date']]
+};
+function edit(kind,id,extra={}){
+  const item=id?find(kind,id):{status:'todo',priority:'medium',points:1,...extra};
+  $('#form').innerHTML=`<h3>${id?'Edit':'New'} ${{projects:'project',users:'member',stories:'user story',tasks:'task'}[kind]}</h3>`+FIELDS[kind]().map(([k,l,t])=>`<label>${l}${Array.isArray(t)?`<select name="${k}">${opt(t,item[k]??'')}</select>`:t==='area'?`<textarea name="${k}">${esc(item[k])}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(item[k])}" ${k==='name'||k==='title'?'required':''}>`}</label>`).join('')+'<button class="btn">Save</button> <button type="button" class="link" onclick="dlg.close()">Cancel</button>';
+  $('#form').onsubmit=async e=>{e.preventDefault();
+    const data={...item,...Object.fromEntries(new FormData(e.target))};
+    if(kind==='stories')data.project_id=pid;
+    if(kind==='tasks'){data.assignee_id=data.assignee_id||null;data.due_date=data.due_date||null}
+    const saved=await api(kind+(id?'/'+id:''),id?'PUT':'POST',data);
+    if(kind==='projects')pid=saved.id; $('#dlg').close(); load()};
+  $('#dlg').showModal();
+}
+async function removeItem(kind,id){if(confirm('Delete this item and everything under it?')){await api(`${kind}/${id}`,'DELETE');load()}}
+async function move(id,status){await api('tasks/'+id,'PUT',{...find('tasks',id),status});load()}
+function chart(id,type,labels,datasets,options={}){
+  if(window.Chart)charts.push(new Chart($('#'+id),{type,data:{labels,datasets},options:{maintainAspectRatio:false,...options}}));
+}
+function card(t){return `<div class="card" draggable="true" ondragstart="event.dataTransfer.setData('id',${t.id})"><b>${esc(t.title)}</b><div class="mute">${esc(who(t.assignee_id))}, due ${t.due_date||'not set'}</div><span class="tag ${t.priority}">${t.priority}</span><select aria-label="Status" onchange="move(${t.id},this.value)">${opt(ST.map(s=>[s,LABEL[s]]),t.status)}</select>${tools('tasks',t.id)}</div>`}
+const VIEWS={
+ Dashboard(){
+  const all=tasks(),done=all.filter(t=>t.status==='done').length,late=all.filter(t=>t.status!=='done'&&t.due_date&&t.due_date<new Date().toLocaleDateString('en-CA')).length;
+  const stat=(n,l,c='')=>`<div class="card"><div class="num ${c}">${n}</div><div class="mute">${l}</div></div>`;
+  $('#view').innerHTML=`<p class="mute">${esc(tree.description)}</p><div class="grid">${stat(tree.stories.length,'User stories')}${stat(all.length,'Tasks')}${stat((all.length?Math.round(done*100/all.length):0)+'%','Complete','done')}${stat(late,'Overdue',late?'high':'')}</div><div class="grid">${[['c1','Task status'],['c2','Tasks per member'],['c3','Story points by status'],['c4','Tasks by priority']].map(([i,t])=>`<div class="card"><h3>${t}</h3><div class="chart"><canvas id="${i}"></canvas></div></div>`).join('')}</div>`;
+  const colors=['#4457e0','#e99a17','#14936b'],names=ST.map(s=>LABEL[s]);
+  chart('c1','doughnut',names,[{data:ST.map(s=>all.filter(t=>t.status===s).length),backgroundColor:colors}]);
+  const team=[...users,{id:null,name:'Unassigned'}];
+  chart('c2','bar',team.map(u=>u.name),ST.map((s,i)=>({label:LABEL[s],backgroundColor:colors[i],data:team.map(u=>all.filter(t=>t.assignee_id===u.id&&t.status===s).length)})),{scales:{x:{stacked:true},y:{stacked:true,ticks:{precision:0}}}});
+  chart('c3','bar',names,[{label:'Points',backgroundColor:colors,data:ST.map(s=>tree.stories.filter(x=>x.status===s).reduce((a,x)=>a+x.points,0))}],{plugins:{legend:{display:false}}});
+  chart('c4','polarArea',PR,[{data:PR.map(p=>all.filter(t=>t.priority===p).length),backgroundColor:['#14936baa','#e99a17aa','#cf3f55aa']}]);
+ },
+ Board(){
+  $('#view').innerHTML=`<div class="grid">${ST.map(s=>`<section class="col" ondragover="event.preventDefault()" ondrop="move(+event.dataTransfer.getData('id'),'${s}')"><h3 class="${s}">${LABEL[s]} (${tasks().filter(t=>t.status===s).length})</h3>${tasks().filter(t=>t.status===s).map(card).join('')||'<p class="mute">Drop a task here</p>'}</section>`).join('')}</div>`;
+ },
+ Stories(){
+  $('#actions').innerHTML=btn('New user story',"edit('stories')");
+  $('#view').innerHTML=tree.stories.map(s=>`<div class="card"><h3>${esc(s.title)}</h3><p class="mute">${esc(s.description)}</p><span class="tag ${s.status}">${LABEL[s.status]}</span><span class="tag ${s.priority}">${s.priority}</span><span class="tag">${s.points} points</span>${tools('stories',s.id)}<progress aria-label="Tasks done" max="${s.tasks.length||1}" value="${s.tasks.filter(t=>t.status==='done').length}"></progress>${s.tasks.map(t=>`<div class="row"><span>${esc(t.title)} <span class="mute">(${esc(who(t.assignee_id))})</span></span><span><span class="tag ${t.status}">${LABEL[t.status]}</span>${tools('tasks',t.id)}</span></div>`).join('')}${btn('Add task',`edit('tasks',0,{story_id:${s.id}})`,'link')}</div>`).join('')||'<p>No stories yet. Create the first one.</p>';
+ },
+ async Reports(){
+  $('#actions').innerHTML=btn('Generate report','report(0)')+' '+btn('Demo retry','report(2)','link');
+  const jobs=await api(`projects/${pid}/reports`); if(view!=='Reports')return;
+  $('#view').innerHTML=jobs.map(j=>{const r=j.result;return `<div class="card"><h3>Report #${j.id} <span class="tag ${j.status}">${j.status}</span></h3><div class="mute">Attempts: ${j.attempts} of 3 ${j.error?'. Last error: '+esc(j.error):''}</div>${r?`<p>${r.done_tasks} of ${r.total_tasks} tasks done (${r.completion_percent}%). ${r.overdue.length} overdue.</p>${r.overdue.map(o=>`<div class="row"><span>${esc(o.title)}</span><span class="high">${esc(o.assignee||'Unassigned')}, due ${o.due_date}</span></div>`).join('')}`:''}</div>`}).join('')||'<p>No reports yet. Generate one to see progress and overdue work.</p>';
+  if(jobs.some(j=>['queued','running'].includes(j.status)))timer=setTimeout(render,1500);
+ },
+ Team(){
+  $('#actions').innerHTML=btn('Add member',"edit('users')");
+  $('#view').innerHTML=`<div class="card">${users.map(u=>`<div class="row"><span><b>${esc(u.name)}</b> <span class="mute">${esc(u.role)}</span></span><span>${tools('users',u.id)}</span></div>`).join('')}</div>`;
+ }
+};
+async function report(n){await api(`projects/${pid}/reports?simulate_failures=${n}`,'POST');render()}
+function render(){
+  clearTimeout(timer);charts.forEach(c=>c.destroy());charts=[];
+  $('#nav').innerHTML=Object.keys(VIEWS).map(v=>btn(v,`view='${v}';render()`,v===view?'on':'')).join('')+btn('New project',"edit('projects')",'')+(pid?btn('Edit project',`edit('projects',${pid})`,'')+btn('Delete project',`removeItem('projects',${pid})`,''):'')+'<button onclick="window.open(\'/docs\',\'_blank\')">API docs</button>';
+  $('#title').textContent=view;$('#actions').innerHTML=view==='Board'&&tree?.stories.length?btn('New task',`edit('tasks',0,{story_id:${tree.stories[0].id}})`):'';
+  if(!tree&&view!=='Team'){$('#view').innerHTML='<p>Create a project to get started.</p>';return}
+  VIEWS[view]();
+}
+$('#project').onchange=e=>{pid=+e.target.value;load()};
+load();
+</script></body></html>
