@@ -1,4 +1,4 @@
-# 3-4 minute recording outline
+# 12-13 minute recording outline
 1. Intro: your name, the problem, stack (FastAPI, SQLite, HTML/JS, Chart.js).
 2. Dashboard: explain each chart.
 3. Create a project, a user story, then a task (show the hierarchy).
