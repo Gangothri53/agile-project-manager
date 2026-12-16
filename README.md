@@ -57,4 +57,10 @@ Limits: no per-user login or roles, no rate limiting. Do not expose publicly wit
 AI (Claude) generated the initial code and documentation. I ran, reviewed and tested it, and am responsible for the submission.
 
 ## With more time
-User login and roles, sprints and burndown chart, comments and activity log, pagination, migrations, scheduled email reminders, optimistic locking, Docker and CI.
+User login and roles, sprints and burndown chart, comments and activity log, pagination, migrations, scheduled email reminders, optimistic locking, Docker and CI
+## Screenshots
+<img width="1882" height="897" alt="Screenshot 2026-12-16 174436" src="https://github.com/user-attachments/assets/aae46dd0-5c39-4a1f-8ba7-3df5cb99ec52" />
+<img width="1907" height="985" alt="Screenshot 2026-12-16 174446" src="https://github.com/user-attachments/assets/64d8ff2c-c685-4009-8f1f-ce05eac30a0f" />
+<img width="1897" height="928" alt="Screenshot 2026-12-16 174508" src="https://github.com/user-attachments/assets/26321faa-c696-4a22-a333-9f0e43c3f061" />
+<img width="1902" height="927" alt="Screenshot 2026-12-16 174521" src="https://github.com/user-attachments/assets/ba4b50b6-80ca-45f8-8fdf-b24536810803" />
+<img width="1912" height="911" alt="Screenshot 2026-12-16 174532" src="https://github.com/user-attachments/assets/7db4bcd4-dbb7-412c-9c7b-dc8613072f60" />
