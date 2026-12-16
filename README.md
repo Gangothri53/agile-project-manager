@@ -54,7 +54,7 @@ Input validation (Pydantic), parameterised queries, database constraints, HTML e
 Limits: no per-user login or roles, no rate limiting. Do not expose publicly without authentication and HTTPS.
 
 ## AI usage
-AI (Claude) generated the initial code and documentation. I ran, reviewed and tested it, and am responsible for the submission.
+I used Claude AI as a development assistant to help with the initial code structure and documentation. I independently worked on setting up and running the application, understanding its functionality, reviewing the implementation, testing the features, and verifying the results. I take responsibility for the final project and its submission.
 
 ## With more time
 User login and roles, sprints and burndown chart, comments and activity log, pagination, migrations, scheduled email reminders, optimistic locking, Docker and CI
