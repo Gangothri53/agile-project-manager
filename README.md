@@ -64,3 +64,7 @@ User login and roles, sprints and burndown chart, comments and activity log, pag
 <img width="1897" height="928" alt="Screenshot 2026-12-16 174508" src="https://github.com/user-attachments/assets/26321faa-c696-4a22-a333-9f0e43c3f061" />
 <img width="1902" height="927" alt="Screenshot 2026-12-16 174521" src="https://github.com/user-attachments/assets/ba4b50b6-80ca-45f8-8fdf-b24536810803" />
 <img width="1912" height="911" alt="Screenshot 2026-12-16 174532" src="https://github.com/user-attachments/assets/7db4bcd4-dbb7-412c-9c7b-dc8613072f60" />
+
+## Demo video
+[Watch or download the demo]
+(sprintboard_demo.mp4)
